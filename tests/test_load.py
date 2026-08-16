@@ -573,6 +573,8 @@ def test_indexes_are_built_after_loading(connection, progress):
     ).fetchall()
 
     assert sorted(name for (name,) in indexes) == [
+        "index_crashes_city_code",
+        "index_crashes_county_code",
         "index_crashes_crash_date",
         "index_injured_witness_passengers_collision_id_party_number",
         "index_parties_collision_id_party_number",

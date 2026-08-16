@@ -237,7 +237,14 @@ class Table:
 CRASHES = Table(
     name="crashes",
     primary_key=("collision_id",),
-    indexes=(("crash_date",),),
+    # "Crashes in Oakland last June" is the canonical question for this
+    # dataset, and it was a full scan of every row in the file. Measured on
+    # the 2025 file: the two place indexes cost 1.35 seconds to build and 1.0%
+    # of the file, and take an equality lookup on either column from 145ms to
+    # under half a millisecond -- both are covering, so the count never
+    # touches the table. Combined with the date index, a county-and-month
+    # query is 18x faster.
+    indexes=(("crash_date",), ("city_code",), ("county_code",)),
     columns=(
         Column("collision_id", INTEGER, to_int, "Collision Id"),
         Column("report_number", TEXT, to_text, "Report Number"),

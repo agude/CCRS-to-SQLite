@@ -312,9 +312,14 @@ Measured across all 4,591,340 published crashes:
   that is **one row in 19,096,894** — a single party row with two extra
   fields, from an unquoted comma in free text.
 
-Indexes cover the documented relationships, not every column you might filter
-on. Adding your own is one statement against a local file, and the semver
-policy below does not treat that as a schema change.
+Indexes cover the documented relationships plus the three columns worth
+filtering a crash on — `crash_date`, `city_code` and `county_code` — but not
+every column you might filter on. The two place indexes are there because
+"crashes in Oakland" is the canonical question for this dataset and was a full
+scan; on the 2025 file they cost 1.0% of the database and take an equality
+lookup from 145ms to under half a millisecond. Adding your own is one
+statement against a local file, and the semver policy below does not treat
+that as a schema change.
 
 ## Development
 

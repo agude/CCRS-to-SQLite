@@ -215,7 +215,9 @@ def test_a_declared_primary_key_reaches_the_ddl():
 
 def test_index_statements_cover_the_declared_indexes():
     assert CRASHES.create_index_sql() == [
-        "CREATE INDEX index_crashes_crash_date ON crashes (crash_date)"
+        "CREATE INDEX index_crashes_crash_date ON crashes (crash_date)",
+        "CREATE INDEX index_crashes_city_code ON crashes (city_code)",
+        "CREATE INDEX index_crashes_county_code ON crashes (county_code)",
     ]
     assert PARTIES.create_index_sql() == [
         "CREATE INDEX index_parties_collision_id_party_number "

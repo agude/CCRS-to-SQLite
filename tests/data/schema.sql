@@ -177,6 +177,10 @@ CREATE TABLE metadata (
 
 CREATE INDEX index_crashes_crash_date ON crashes (crash_date);
 
+CREATE INDEX index_crashes_city_code ON crashes (city_code);
+
+CREATE INDEX index_crashes_county_code ON crashes (county_code);
+
 CREATE INDEX index_parties_collision_id_party_number ON parties (collision_id, party_number);
 
 CREATE INDEX index_vehicles_collision_id ON vehicles (collision_id);

@@ -104,7 +104,7 @@ def test_convert_indexes_the_finished_database(tmp_path, sources, progress):
     indexes = rows(
         database, "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'index_%'"
     )
-    assert len(indexes) == 4
+    assert len(indexes) == 6
 
 
 def test_convert_logs_provenance_for_every_table_not_every_file(tmp_path, sources, progress):

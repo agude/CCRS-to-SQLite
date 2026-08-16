@@ -68,6 +68,12 @@ adheres to [Semantic Versioning][semver].
   drop them. The map covers 99.75% of vehicle rows over 29 colours; what is
   left is `UNK`, `OTH` and `MUL`, which name no colour.
 
+- Indexes on `crashes.city_code` and `crashes.county_code`. "Crashes in
+  Oakland" was a full scan of every row; measured on the 2025 file the two
+  indexes cost 1.35 seconds to build and 1.0% of the database, and take an
+  equality lookup on either column from 145ms to under half a millisecond.
+  Both are covering, so a count never touches the table.
+
 - Each road condition column splits into a code and a `_detail` free text:
   `road_condition_1` plus `road_condition_1_detail`, and the same for
   `road_condition_2`. The `" - "` separator had been read as a list of two
