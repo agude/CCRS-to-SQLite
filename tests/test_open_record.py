@@ -91,5 +91,8 @@ def test_undecodable_bytes_can_be_dropped_or_replaced(tmp_path, parse_error, exp
 def test_an_unknown_parse_error_mode_is_rejected(tmp_path):
     path = write_plain(tmp_path, "crashes.csv")
 
+    # `ParseErrorMode` rules this out for callers mypy can see, which is why the
+    # ignore is here. The runtime guard is for the caller it cannot see: the
+    # value comes off argparse, typed `Any`.
     with pytest.raises(ValueError, match="parse_error must be one of"):
-        open_source_file(path, parse_error="surrogateescape")
+        open_source_file(path, parse_error="surrogateescape")  # type: ignore[arg-type]

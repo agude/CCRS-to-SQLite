@@ -29,7 +29,7 @@ from typing import TextIO
 
 from ccrs_to_sqlite import __version__
 from ccrs_to_sqlite.converters import ISO_DATETIME_FORMAT
-from ccrs_to_sqlite.open_record import open_source_file
+from ccrs_to_sqlite.open_record import ParseErrorMode, open_source_file
 from ccrs_to_sqlite.schema import (
     ALL_TABLES,
     CRASHES,
@@ -301,7 +301,7 @@ def load_source_file(
     kind: SourceKind,
     *,
     strict: bool = False,
-    parse_error: str = "strict",
+    parse_error: ParseErrorMode = "strict",
     guard: PrimaryKeyGuard | None = None,
     progress: TextIO | None = None,
     batch_size: int = BATCH_SIZE,

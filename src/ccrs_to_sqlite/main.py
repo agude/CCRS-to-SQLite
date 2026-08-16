@@ -36,7 +36,7 @@ from ccrs_to_sqlite.load import (
     record_orphan_count,
     year_label_from,
 )
-from ccrs_to_sqlite.open_record import PARSE_ERROR_MODES
+from ccrs_to_sqlite.open_record import PARSE_ERROR_MODES, ParseErrorMode
 from ccrs_to_sqlite.schema import Table
 
 DEFAULT_OUTPUT_FILE = Path("ccrs.sqlite3")
@@ -74,7 +74,7 @@ def convert(
     output_file: Path = DEFAULT_OUTPUT_FILE,
     *,
     strict: bool = False,
-    parse_error: str = "strict",
+    parse_error: ParseErrorMode = "strict",
     progress: TextIO | None = None,
 ) -> None:
     """Convert CCRS source files into a SQLite database at `output_file`.
@@ -247,7 +247,7 @@ def _build_database(
     sources: SourceFiles,
     *,
     strict: bool,
-    parse_error: str,
+    parse_error: ParseErrorMode,
     progress: TextIO,
 ) -> None:
     apply_bulk_load_pragmas(connection)

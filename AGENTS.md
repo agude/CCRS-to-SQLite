@@ -16,9 +16,11 @@ before changing a converter. `README.md` carries the source-data quirks and
 the measured counts behind them. There is no separate design document —
 earlier revisions referred to a `plan.md` that was never tracked in git.
 
-Status: milestone v0.1.0 is complete except for directory mode. Named source
-files convert into the full schema. Directory discovery, the full make map,
-and the golden test are the next target.
+Status: milestones v0.1.0 and v0.2.0 are complete. Named source files and
+whole directories both convert into the full schema, the make and colour maps
+are seeded and measured against all eleven published years, and the golden
+test pins an end-to-end conversion. The next target is the v1.0.0 schema
+freeze.
 
 ## Schema changes
 
