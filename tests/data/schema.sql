@@ -1,4 +1,4 @@
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
 
 CREATE TABLE crashes (
     collision_id INTEGER PRIMARY KEY,
@@ -37,7 +37,9 @@ CREATE TABLE crashes (
     weather_1 TEXT,
     weather_2 TEXT,
     road_condition_1 TEXT,
+    road_condition_1_detail TEXT,
     road_condition_2 TEXT,
+    road_condition_2_detail TEXT,
     special_condition TEXT,
     lighting_code TEXT,
     lighting_description TEXT,

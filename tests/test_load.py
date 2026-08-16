@@ -116,6 +116,39 @@ def test_a_crashes_file_lands_typed_in_the_crashes_table(tmp_path, connection, p
     assert stored(connection, CRASHES, "latitude", "is_preliminary") == [(32.742237, 0)]
 
 
+def test_each_road_condition_column_lands_as_a_code_and_its_detail(tmp_path, connection, progress):
+    """Both halves of the split reach the database, from both source columns.
+
+    The repeated value is the shape that matters: 1,558,345 of the 1,565,600
+    separated values across all eleven years look like it, and every one of
+    them has to collapse to a single code with no detail.
+    """
+    path = write_source_file(
+        tmp_path,
+        "crashes",
+        [
+            a_crash(
+                4550266,
+                **{
+                    "road condition 1": "NO UNUSUAL CONDITIONS - NO UNUSUAL CONDITIONS",
+                    "road condition 2": "OTHER* - DIRT ROAD",
+                },
+            )
+        ],
+    )
+
+    load(connection, path, CRASHES_SOURCE, progress)
+
+    assert stored(
+        connection,
+        CRASHES,
+        "road_condition_1",
+        "road_condition_1_detail",
+        "road_condition_2",
+        "road_condition_2_detail",
+    ) == [("NO UNUSUAL CONDITIONS", None, "OTHER*", "DIRT ROAD")]
+
+
 def test_a_parties_file_fills_both_parties_and_vehicles(tmp_path, connection, progress):
     path = write_source_file(
         tmp_path,

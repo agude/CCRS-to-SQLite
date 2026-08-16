@@ -30,6 +30,8 @@ from ccrs_to_sqlite.converters import (
     to_datetime,
     to_int,
     to_real,
+    to_road_condition,
+    to_road_condition_detail,
     to_text,
     to_time,
     to_time_description,
@@ -52,7 +54,8 @@ TEXT: SQLType = "TEXT"
 # removed, renamed, or retyped, so a consumer can tell without introspecting.
 # 2: colour resolves into color_raw/color/color_secondary, and the two merged
 # datetimes each keep both of their raw inputs.
-SCHEMA_VERSION = 2
+# 3: each road condition column splits into a code and a `_detail` free text.
+SCHEMA_VERSION = 3
 
 _WHITESPACE_RUN = re.compile(r"\s+")
 
@@ -308,10 +311,19 @@ CRASHES = Table(
         Column("number_killed", INTEGER, to_int, "NumberKilled"),
         Column("weather_1", TEXT, to_text, "Weather 1"),
         Column("weather_2", TEXT, to_text, "Weather 2"),
-        Column("road_condition_1", TEXT, to_text, "Road Condition 1"),
-        Column("road_condition_2", TEXT, to_text, "Road Condition 2"),
-        # Multi-valued and slash-separated. Kept raw; a junction table is a
-        # later release, not a v1 problem.
+        # Each road condition cell is a code optionally joined to free text by
+        # " - ", so each source column fills two here. It reads like a list and
+        # is not one: see `to_road_condition_detail` for the eleven-year counts
+        # that settle it. The code half is one of eight values, so it groups;
+        # the detail half is 3,321 distinct spellings, so it does not.
+        Column("road_condition_1", TEXT, to_road_condition, "Road Condition 1"),
+        Column("road_condition_1_detail", TEXT, to_road_condition_detail, "Road Condition 1"),
+        Column("road_condition_2", TEXT, to_road_condition, "Road Condition 2"),
+        Column("road_condition_2_detail", TEXT, to_road_condition_detail, "Road Condition 2"),
+        # Genuinely multi-valued, unlike the road conditions above: slash
+        # separated, 18 atoms from a clean domain, and 6.2--8.0% of non-empty
+        # values carry more than one in every year measured. Kept raw; a
+        # junction table is a later release, not a v1 problem.
         Column("special_condition", TEXT, to_text, "Special Condition"),
         Column("lighting_code", TEXT, to_text, "LightingCode"),
         Column("lighting_description", TEXT, to_text, "LightingDescription"),

@@ -40,6 +40,10 @@ MAX_MINUTE = 59
 # The time a merged DateTime column reads when no time was recorded.
 MIDNIGHT = "00:00:00"
 
+# What joins a road condition code to the free text elaborating it. Spaced on
+# both sides: two of the eight domain values contain a hyphen themselves.
+ROAD_CONDITION_SEPARATOR = " - "
+
 BOOLEAN_WORDS = {"true": 1, "false": 0}
 
 # SQLite's INTEGER is 64-bit. Python's is not, so a value past this parses
@@ -189,6 +193,61 @@ def to_time_description(value: str) -> str | None:
         return stripped.zfill(TIME_DESCRIPTION_WIDTH)
 
     return stripped
+
+
+def to_road_condition(value: str) -> str | None:
+    """Return the coded half of a road condition cell, or None when empty.
+
+    See `to_road_condition_detail` for what the separator turned out to mean
+    and the counts behind that reading.
+    """
+    stripped = value.strip()
+    if not stripped:
+        return None
+
+    return stripped.split(ROAD_CONDITION_SEPARATOR)[0].strip()
+
+
+def to_road_condition_detail(value: str) -> str | None:
+    """Return the free-text half of a road condition cell, or None when it has none.
+
+    `Road Condition 1` and `Road Condition 2` both carry values such as
+    ``NO UNUSUAL CONDITIONS - NO UNUSUAL CONDITIONS`` and
+    ``OTHER* - DIRT ROAD``, and the separator was long read as a list of two
+    conditions. Measured across all eleven published years it is not one.
+    Of 1,565,600 separated values:
+
+    * 1,558,345 repeat the same value on both sides, which is duplication and
+      not a second condition;
+    * the left half is one of the eight domain values every time, without
+      exception;
+    * the right half is a *different* domain value zero times, across 3,321
+      distinct spellings that are plainly free text (``DIRT ROAD``,
+      ``BLACK ICE``, ``Dirt Road``).
+
+    So the separator joins a code to an officer's elaboration of it, almost
+    always ``OTHER*``, and CHP ships `Road Condition 2` for the genuine second
+    value. Splitting on it therefore yields a code and a description --- the
+    pairing this dataset uses everywhere else --- rather than a list needing a
+    junction table.
+
+    The separator is the spaced ``" - "``. Domain values contain hyphens of
+    their own (``CONSTRUCTION-REPAIR ZONE``, ``HOLES- DEEPRUT*``), so a split
+    on a bare hyphen would tear them in half.
+
+    Thirteen values carry three parts; their tail is rejoined rather than
+    dropped, which is also why the duplicate test compares every part instead
+    of just the second.
+    """
+    stripped = value.strip()
+    if not stripped:
+        return None
+
+    code, *rest = (part.strip() for part in stripped.split(ROAD_CONDITION_SEPARATOR))
+    if not rest or all(part == code for part in rest):
+        return None
+
+    return ROAD_CONDITION_SEPARATOR.join(rest)
 
 
 def to_time_of_day(datetime_value: str, description_value: str) -> str | None:

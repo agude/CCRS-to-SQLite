@@ -130,6 +130,11 @@ Notable conversions:
   (`Yes`/`No`/`NotApplicable`) — stay `TEXT`.
 - Both the code and the description columns are kept, as the source ships
   them.
+- **Each road condition column becomes two.** `Road Condition 1` reads as a
+  code optionally joined to free text by `" - "`, so it fills
+  `road_condition_1` and `road_condition_1_detail`; `Road Condition 2` does
+  the same. See the caveats below for why that separator is a code/description
+  pair rather than the list it resembles.
 - The two inline vehicle groups on a party row become rows in `vehicles`.
   `make_raw` is the source string; `make` is the normalized maker name, and
   is `NULL` when the make map does not cover the string. The map covers 96.7%
@@ -282,8 +287,19 @@ Measured across all 4,591,340 published crashes:
 - **`is_deleted` is false on every row**, confirmed across all 4.6M. The
   published files carry only the current version of each report, so the
   column is present for fidelity and tells you nothing.
-- `special_condition` and `road_condition_1` are multi-valued free text, not
-  enums.
+- **`special_condition` really is multi-valued**, slash separated, and stays
+  raw. 18 values appear, and 6.2%–8.0% of non-empty cells carry more than one
+  in every year measured, so a `LIKE '%Fatal%'` is not the same question as
+  `= 'Fatal'`. A junction table is a later release.
+- **The road conditions are not multi-valued**, though they look it. Each
+  source column reads as a code joined to free text by `" - "`, so each fills
+  two columns here: `road_condition_1` with one of eight values, and
+  `road_condition_1_detail` with the officer's elaboration, almost always of
+  `OTHER*`. Group on the first, read the second. Of the 1,565,600 separated
+  values, 1,558,345 simply repeated themselves (`NO UNUSUAL CONDITIONS - NO
+  UNUSUAL CONDITIONS`) and collapse to one value with a `NULL` detail; not one
+  paired two *different* domain values. `road_condition_2` is the column CHP
+  ships for a genuine second condition, and it is populated on 22,066 rows.
 - **`crash_time_description` is not guaranteed to be four characters.** Values
   it can read as a clock reading are normalized to four digits; anything else
   — free text like `UNK` — would be kept exactly as it came. No published row

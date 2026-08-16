@@ -68,6 +68,14 @@ adheres to [Semantic Versioning][semver].
   drop them. The map covers 99.75% of vehicle rows over 29 colours; what is
   left is `UNK`, `OTH` and `MUL`, which name no colour.
 
+- Each road condition column splits into a code and a `_detail` free text:
+  `road_condition_1` plus `road_condition_1_detail`, and the same for
+  `road_condition_2`. The `" - "` separator had been read as a list of two
+  conditions; across all eleven years 1,558,345 of the 1,565,600 separated
+  values just repeat themselves and none pairs two different domain values,
+  so it joins a code to an officer's elaboration of it. The code half now
+  groups into eight values instead of 442.
+
 ### Fixed
 
 - Punctuated times pad each half separately. `10:5` became `0105` — a
@@ -93,5 +101,8 @@ adheres to [Semantic Versioning][semver].
 
 ### Not yet implemented
 
-- Directory mode (`ccrs_to_sqlite DATA_DIR`), which is the planned primary
-  interface.
+- A `special_condition` junction table. The column is genuinely multi-valued
+  — 18 values, slash separated, more than one on 6.2%–8.0% of non-empty
+  cells in every published year — and stays raw for now.
+- A `download` subcommand hitting the CKAN API. The files are 33 separate
+  clicks today.

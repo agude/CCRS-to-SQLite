@@ -9,6 +9,8 @@ from ccrs_to_sqlite.converters import (
     to_datetime,
     to_int,
     to_real,
+    to_road_condition,
+    to_road_condition_detail,
     to_text,
     to_time,
     to_time_description,
@@ -19,6 +21,8 @@ ALL_CONVERTERS = [
     to_text,
     to_int,
     to_real,
+    to_road_condition,
+    to_road_condition_detail,
     to_bool,
     to_datetime,
     to_date,
@@ -284,3 +288,43 @@ def test_to_time_description_passes_anything_else_through(cell):
 def test_the_resolver_takes_only_four_ascii_digits(cell):
     """Anything the raw column passed through unchanged must not become a time."""
     assert to_time_of_day("", cell) is None
+
+
+@pytest.mark.parametrize(
+    ("cell", "code", "detail"),
+    [
+        ("NO UNUSUAL CONDITIONS", "NO UNUSUAL CONDITIONS", None),
+        ("OTHER* - DIRT ROAD", "OTHER*", "DIRT ROAD"),
+        ("  OTHER*  -  DIRT ROAD  ", "OTHER*", "DIRT ROAD"),
+    ],
+)
+def test_a_road_condition_splits_into_a_code_and_its_free_text(cell, code, detail):
+    assert to_road_condition(cell) == code
+    assert to_road_condition_detail(cell) == detail
+
+
+@pytest.mark.parametrize(
+    "cell",
+    [
+        "NO UNUSUAL CONDITIONS - NO UNUSUAL CONDITIONS",
+        "CONSTRUCTION-REPAIR ZONE - CONSTRUCTION-REPAIR ZONE",
+        "OTHER* - OTHER* - OTHER*",
+    ],
+)
+def test_a_repeated_road_condition_leaves_no_detail(cell):
+    """1,558,345 of the 1,565,600 separated values across all years are this shape."""
+    assert to_road_condition_detail(cell) is None
+    assert to_road_condition(cell) == cell.split(" - ")[0]
+
+
+@pytest.mark.parametrize("cell", ["CONSTRUCTION-REPAIR ZONE", "HOLES- DEEPRUT*"])
+def test_a_hyphen_inside_a_domain_value_is_not_a_separator(cell):
+    """Two of the eight values contain a hyphen; splitting on a bare one halves them."""
+    assert to_road_condition(cell) == cell
+    assert to_road_condition_detail(cell) is None
+
+
+def test_a_three_part_road_condition_keeps_its_whole_tail():
+    """Thirteen values across all years carry three parts; none of it is dropped."""
+    assert to_road_condition("OTHER* - R-2 - CHAIN CONTROL") == "OTHER*"
+    assert to_road_condition_detail("OTHER* - R-2 - CHAIN CONTROL") == "R-2 - CHAIN CONTROL"

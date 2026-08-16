@@ -12,6 +12,8 @@ from ccrs_to_sqlite.converters import (
     to_datetime,
     to_int,
     to_real,
+    to_road_condition,
+    to_road_condition_detail,
     to_text,
     to_time,
     to_time_description,
@@ -92,8 +94,13 @@ def test_column_names_are_unique_within_a_table():
         assert len(set(table.column_names)) == len(table.column_names), table.name
 
 
-def test_only_the_paired_time_sources_feed_more_than_one_column():
-    """A header read twice should mean a deliberate pairing, not an accident."""
+def test_only_the_expected_sources_feed_more_than_one_column():
+    """A header read twice should be deliberate, not an accident.
+
+    Two reasons are legitimate here, and both are listed. The time sources are
+    read twice because one column needs both of them; each road condition
+    source is read twice because one cell holds a code and its free text.
+    """
     headers = [header for column in CRASHES.columns for header in column.normalized_source_headers]
     repeated = {header for header in headers if headers.count(header) > 1}
 
@@ -102,6 +109,8 @@ def test_only_the_paired_time_sources_feed_more_than_one_column():
         "crash time description",
         "notificationdate",
         "notificationtimedescription",
+        "road condition 1",
+        "road condition 2",
     }
 
 
@@ -297,7 +306,16 @@ def test_foreign_keys_are_declared_but_left_unenforced():
 AnyConverter = Callable[..., SQLiteValue]
 
 CONVERTERS_BY_SQL_TYPE: dict[str, set[AnyConverter]] = {
-    "TEXT": {to_text, to_date, to_datetime, to_time, to_time_description, to_time_of_day},
+    "TEXT": {
+        to_text,
+        to_date,
+        to_datetime,
+        to_road_condition,
+        to_road_condition_detail,
+        to_time,
+        to_time_description,
+        to_time_of_day,
+    },
     "INTEGER": {to_int, to_bool},
     "REAL": {to_real},
 }
