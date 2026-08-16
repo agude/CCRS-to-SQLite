@@ -104,7 +104,7 @@ def test_convert_indexes_the_finished_database(tmp_path, sources, progress):
     indexes = rows(
         database, "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'index_%'"
     )
-    assert len(indexes) == 6
+    assert len(indexes) == 9
 
 
 def test_convert_logs_provenance_for_every_table_not_every_file(tmp_path, sources, progress):
@@ -119,9 +119,12 @@ def test_convert_logs_provenance_for_every_table_not_every_file(tmp_path, source
         f" WHERE record_type = '{FILE_LOAD_RECORD}' ORDER BY source_file, table_name",
     )
     assert logged == [
+        ("crashes_2025.csv", "crash_special_conditions", "2025", 0),
         ("crashes_2025.csv", "crashes", "2025", 2),
         ("injuredwitnesspassengers_2025.csv", "injured_witness_passengers", "2025", 2),
         ("parties_2025.csv", "parties", "2025", 3),
+        ("parties_2025.csv", "party_other_associate_factors", "2025", 0),
+        ("parties_2025.csv", "party_special_information", "2025", 0),
         ("parties_2025.csv", "vehicles", "2025", 3),
     ]
 
@@ -134,6 +137,9 @@ def test_convert_logs_provenance_for_every_table_not_every_file(tmp_path, source
         "parties",
         "vehicles",
         "injured_witness_passengers",
+        "crash_special_conditions",
+        "party_special_information",
+        "party_other_associate_factors",
     }
 
 
@@ -202,7 +208,7 @@ def test_a_gzipped_source_is_logged_under_its_own_name(tmp_path, sources, progre
         database,
         f"SELECT source_file, year_label FROM metadata WHERE record_type = '{FILE_LOAD_RECORD}'",
     )
-    assert logged == [("crashes_2025.csv.gz", "2025")]
+    assert logged == [("crashes_2025.csv.gz", "2025"), ("crashes_2025.csv.gz", "2025")]
 
 
 def test_convert_refuses_to_overwrite_an_existing_database(tmp_path, sources, progress):

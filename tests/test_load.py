@@ -26,11 +26,14 @@ from ccrs_to_sqlite.load import (
 )
 from ccrs_to_sqlite.open_record import open_source_file
 from ccrs_to_sqlite.schema import (
+    CRASH_SPECIAL_CONDITIONS,
     CRASHES,
     FILE_LOAD_RECORD,
     INJURED_WITNESS_PASSENGERS,
     ORPHAN_COUNT_RECORD,
     PARTIES,
+    PARTY_OTHER_ASSOCIATE_FACTORS,
+    PARTY_SPECIAL_INFORMATION,
     SCHEMA_VERSION,
     VEHICLES,
 )
@@ -147,6 +150,117 @@ def test_each_road_condition_column_lands_as_a_code_and_its_detail(tmp_path, con
         "road_condition_2",
         "road_condition_2_detail",
     ) == [("NO UNUSUAL CONDITIONS", None, "OTHER*", "DIRT ROAD")]
+
+
+def test_a_multi_valued_condition_becomes_one_junction_row_per_value(
+    tmp_path, connection, progress
+):
+    path = write_source_file(
+        tmp_path,
+        "crashes",
+        [
+            a_crash(1, **{"special condition": "Fatal / Private Property"}),
+            a_crash(2, **{"special condition": "Private Property"}),
+            a_crash(3),
+        ],
+    )
+
+    report = load(connection, path, CRASHES_SOURCE, progress)
+
+    assert report.junction_loaded == {"crash_special_conditions": 3}
+    assert stored(connection, CRASH_SPECIAL_CONDITIONS, "collision_id", "special_condition") == [
+        (1, "Fatal"),
+        (1, "Private Property"),
+        (2, "Private Property"),
+    ]
+    # The source column is untouched: the junction table is additive.
+    assert stored(connection, CRASHES, "special_condition") == [
+        ("Fatal / Private Property",),
+        ("Private Property",),
+        (None,),
+    ]
+
+
+def test_a_condition_whose_name_contains_the_detail_separator_stays_whole(
+    tmp_path, connection, progress
+):
+    """`special_condition` does not split on " - ": the separator is part of the name."""
+    path = write_source_file(
+        tmp_path,
+        "crashes",
+        [a_crash(1, **{"special condition": "Farm Labor Vehicle - Uncertified / Fatal"})],
+    )
+
+    load(connection, path, CRASHES_SOURCE, progress)
+
+    assert stored(connection, CRASH_SPECIAL_CONDITIONS, "special_condition") == [
+        ("Farm Labor Vehicle - Uncertified",),
+        ("Fatal",),
+    ]
+
+
+def test_an_associate_factor_keeps_its_statute_in_the_detail_column(tmp_path, connection, progress):
+    """This column uses both conventions at once: a slash list of code/detail pairs.
+
+    Left whole, grouping on `VC SECTION VIOLATED` finds 10,188 of the 51,355
+    party rows that mean it, because the rest carry a statute.
+    """
+    path = write_source_file(
+        tmp_path,
+        "parties",
+        [
+            a_party(
+                1, 100, **{"other associate factor": "VC SECTION VIOLATED - 22350 / NONE APPARENT"}
+            ),
+            a_party(2, 100, **{"other associate factor": "INATTENTION"}),
+        ],
+    )
+
+    report = load(connection, path, PARTIES_SOURCE, progress)
+
+    assert report.junction_loaded["party_other_associate_factors"] == 3
+    assert stored(
+        connection,
+        PARTY_OTHER_ASSOCIATE_FACTORS,
+        "party_id",
+        "other_associate_factor",
+        "other_associate_factor_detail",
+    ) == [
+        (1, "VC SECTION VIOLATED", "22350"),
+        (1, "NONE APPARENT", None),
+        (2, "INATTENTION", None),
+    ]
+
+
+def test_a_value_repeated_inside_one_cell_becomes_one_junction_row(tmp_path, connection, progress):
+    """Otherwise the repetition collides with the junction table's primary key."""
+    path = write_source_file(
+        tmp_path,
+        "parties",
+        [a_party(1, 100, **{"special information": "HAZARDOUS MATERIAL / HAZARDOUS MATERIAL"})],
+    )
+
+    load(connection, path, PARTIES_SOURCE, progress)
+
+    assert stored(connection, PARTY_SPECIAL_INFORMATION, "party_id", "special_information") == [
+        (1, "HAZARDOUS MATERIAL")
+    ]
+
+
+def test_a_skipped_row_contributes_no_junction_rows(tmp_path, connection, progress):
+    """A junction row cannot outlive the parent it points at."""
+    path = write_source_file(
+        tmp_path,
+        "crashes",
+        [a_crash(1, **{"special condition": "Fatal"})],
+    )
+    with path.open("a", newline="", encoding="utf-8") as source_file:
+        source_file.write("2,extra\r\n")
+
+    report = load(connection, path, CRASHES_SOURCE, progress)
+
+    assert (report.rows_loaded, report.rows_skipped) == (1, 1)
+    assert stored(connection, CRASH_SPECIAL_CONDITIONS, "collision_id") == [(1,)]
 
 
 def test_a_parties_file_fills_both_parties_and_vehicles(tmp_path, connection, progress):
@@ -573,11 +687,14 @@ def test_indexes_are_built_after_loading(connection, progress):
     ).fetchall()
 
     assert sorted(name for (name,) in indexes) == [
+        "index_crash_special_conditions_special_condition",
         "index_crashes_city_code",
         "index_crashes_county_code",
         "index_crashes_crash_date",
         "index_injured_witness_passengers_collision_id_party_number",
         "index_parties_collision_id_party_number",
+        "index_party_other_associate_factors_other_associate_factor",
+        "index_party_special_information_special_information",
         "index_vehicles_collision_id",
     ]
 
@@ -593,7 +710,18 @@ def test_a_file_load_is_logged_in_metadata(tmp_path, connection, progress):
         " rows_skipped, orphan_rows, converter_version FROM metadata"
     ).fetchall()
     assert logged == [
-        (FILE_LOAD_RECORD, "crashes", "crashes_2025.csv", "2025", 1, 1, 0, None, __version__)
+        (FILE_LOAD_RECORD, "crashes", "crashes_2025.csv", "2025", 1, 1, 0, None, __version__),
+        (
+            FILE_LOAD_RECORD,
+            "crash_special_conditions",
+            "crashes_2025.csv",
+            "2025",
+            1,
+            0,
+            0,
+            None,
+            __version__,
+        ),
     ]
 
 
@@ -618,7 +746,7 @@ def test_the_two_record_types_are_told_apart_by_record_type_not_by_nulls(
         "SELECT record_type, COUNT(*) FROM metadata GROUP BY record_type ORDER BY record_type"
     ).fetchall()
 
-    assert kinds == [(FILE_LOAD_RECORD, 1), (ORPHAN_COUNT_RECORD, 1)]
+    assert kinds == [(FILE_LOAD_RECORD, 2), (ORPHAN_COUNT_RECORD, 1)]
 
 
 def test_metadata_timestamps_are_iso(connection):

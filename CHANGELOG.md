@@ -17,9 +17,9 @@ adheres to [Semantic Versioning][semver].
   check, a pre-commit hook that calls it, and CI over CPython 3.11–3.14.
 - `ccrs_to_sqlite` console script and a `convert()` library function that
   read named CCRS source files into a typed SQLite database.
-- Five `STRICT` tables: `crashes`, `parties`, `vehicles`,
-  `injured_witness_passengers`, and `metadata`. Indexes are built after the
-  load.
+- `STRICT` tables throughout: `crashes`, `parties`, `vehicles`,
+  `injured_witness_passengers`, the three junction tables below, and
+  `metadata`. Indexes are built after the load.
 - Header-driven column mapping, checked against verbatim copies of the real
   2025 header rows. Unknown and missing headers are both fatal.
 - Value converters producing ISO dates and times, `INTEGER` booleans, and
@@ -68,6 +68,19 @@ adheres to [Semantic Versioning][semver].
   drop them. The map covers 99.75% of vehicle rows over 29 colours; what is
   left is `UNK`, `OTH` and `MUL`, which name no colour.
 
+- Three junction tables, one per slash-separated source column:
+  `crash_special_conditions`, `party_special_information` and
+  `party_other_associate_factors`. Each holds one row per value, so a
+  condition can be asked about with `=` instead of a `LIKE` that overcounts
+  or an equality test that undercounts. `other_associate_factor` needs a
+  third column because its values carry a statute
+  (`VC SECTION VIOLATED - 22107`); on the 2025 file an equality test against
+  the raw column finds 10,188 of the 55,640 parties that name that factor.
+
+  The source columns are unchanged, so this is purely additive: every query
+  written against the old schema returns exactly what it did before. The cost
+  is 1.5M more rows and about twenty seconds on a single-year conversion.
+
 - Indexes on `crashes.city_code` and `crashes.county_code`. "Crashes in
   Oakland" was a full scan of every row; measured on the 2025 file the two
   indexes cost 1.35 seconds to build and 1.0% of the database, and take an
@@ -115,13 +128,15 @@ adheres to [Semantic Versioning][semver].
   name promises more than the data carries (`is_attachments_mailed` empty on
   every row, `vehicles.is_towed` empty for every second vehicle group,
   `city_is_active` never false, and `is_at_fault` whose `False` is 98% one
-  year), two further multi-valued columns, negative casualty counts, and
-  speed limits entered into the lane-count columns.
+  year), negative casualty counts, and speed limits entered into the
+  lane-count columns. It also found the two further multi-valued columns that
+  the junction tables above now cover.
+- The versioning policy says explicitly that adding a whole new table is not
+  a major release, as long as every existing table keeps every column it had.
+  Left ambiguous, the junction tables above could not have shipped after the
+  freeze at all.
 
 ### Not yet implemented
 
-- A `special_condition` junction table. The column is genuinely multi-valued
-  — 18 values, slash separated, more than one on 6.2%–8.0% of non-empty
-  cells in every published year — and stays raw for now.
 - A `download` subcommand hitting the CKAN API. The files are 33 separate
   clicks today.

@@ -102,7 +102,7 @@ convert(
 
 ## Schema
 
-Five `STRICT` tables, all column names snake_case:
+Eight `STRICT` tables, all column names snake_case:
 
 | Table | Grain |
 |---|---|
@@ -110,7 +110,23 @@ Five `STRICT` tables, all column names snake_case:
 | `parties` | one row per party, keyed by `party_id` |
 | `vehicles` | one row per vehicle, 0–2 per party, keyed by `(party_id, vehicle_number)` |
 | `injured_witness_passengers` | one row per injured person, witness, or passenger |
+| `crash_special_conditions` | one row per value in `crashes.special_condition` |
+| `party_special_information` | one row per value in `parties.special_information` |
+| `party_other_associate_factors` | one row per value in `parties.other_associate_factor` |
 | `metadata` | a log of the load; see below |
+
+The last three exist because those source columns hold a slash-separated
+list, which makes the obvious query quietly wrong. Ask them, not the raw
+column:
+
+```sql
+-- 55,640 parties in the 2025 file, not the 10,188 an equality test finds
+SELECT COUNT(*) FROM party_other_associate_factors
+WHERE other_associate_factor = 'VC SECTION VIOLATED';
+```
+
+The raw columns are untouched and still say exactly what the source said, so
+nothing that read them before reads differently now.
 
 `PRAGMA user_version` holds the schema version, so a consumer can check the
 file's shape without introspecting it. That is a different question from
@@ -309,15 +325,16 @@ Measured across all 4,591,340 published crashes:
 - **`total_lanes` and `thru_lanes` contain speed limits.** 772 rows put more
   than twelve lanes in `total_lanes`, including 275 rows of exactly `65`.
   Sanity-bound them before averaging.
-- **`special_condition` really is multi-valued**, slash separated, and stays
-  raw. 18 values appear, and 6.2%–8.0% of non-empty cells carry more than one
-  in every year measured, so a `LIKE '%Fatal%'` is not the same question as
-  `= 'Fatal'`. A junction table is a later release. Two smaller columns
-  behave the same way and also stay raw: `parties.special_information`
-  (six values, slash separated, 0.1% of non-empty cells carry two) and
-  `parties.other_associate_factor`, which manages both conventions at once —
-  a slash list on 1.9% of values and a `" - "` code/detail pair such as
-  `VC SECTION VIOLATED - 21658(a)` on 6.8%.
+- **Three columns are slash-separated lists**, so an equality test against the
+  raw column undercounts and a `LIKE` overcounts. Each has a junction table;
+  query that instead. `special_condition` carries 18 values with more than one
+  on 6.2%–8.0% of non-empty cells in every year;
+  `parties.special_information` carries six, on 0.1%; and
+  `parties.other_associate_factor` uses *both* conventions at once — a slash
+  list, whose elements may themselves be a `" - "` code/detail pair such as
+  `VC SECTION VIOLATED - 21658(a)`. That last one is why its junction table
+  has a third column, and why an equality test on the raw column finds 10,188
+  of the 55,640 parties that name it.
 - **The road conditions are not multi-valued**, though they look it. Each
   source column reads as a code joined to free text by `" - "`, so each fills
   two columns here: `road_condition_1` with one of eight values, and
@@ -364,12 +381,23 @@ From v1.0 the schema is frozen: anything that changes the data stored for
 input that already converted waits for the next major release. Renaming a
 column, retyping one, or changing how a value is normalized all count.
 
-Two things deliberately do not count, because they change how the database is
-reached rather than what it says:
+Three things deliberately do not count, because they change how the database
+is reached rather than what it already said:
 
 - adding or removing an index
 - `PRAGMA user_version`, which is bumped precisely so consumers can see a
   schema change coming
+- adding a whole new table, as long as every existing table keeps every
+  column it had, holding what it held. A query written against the old
+  schema returns the same rows it always did; a table it has never heard of
+  cannot change that. Removing or repurposing a table is a different matter
+  and is a major release.
+
+That third carve-out is written down because leaving it ambiguous is the
+expensive option. The junction tables above are exactly the case: they were
+nearly deferred past the freeze, which under a strict reading would have
+meant they could never ship without a major version, which in practice means
+never.
 
 Without that carve-out, noticing a missing index a year after release would
 force a major version, which is a good way to guarantee the index never gets

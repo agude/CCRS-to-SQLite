@@ -55,7 +55,9 @@ TEXT: SQLType = "TEXT"
 # 2: colour resolves into color_raw/color/color_secondary, and the two merged
 # datetimes each keep both of their raw inputs.
 # 3: each road condition column splits into a code and a `_detail` free text.
-SCHEMA_VERSION = 3
+# 4: the three slash-separated columns are lifted into junction tables. The
+#    source columns are unchanged, so this one is purely additive.
+SCHEMA_VERSION = 4
 
 _WHITESPACE_RUN = re.compile(r"\s+")
 
@@ -606,7 +608,106 @@ METADATA = Table(
 )
 
 
-ALL_TABLES = (CRASHES, PARTIES, VEHICLES, INJURED_WITNESS_PASSENGERS, METADATA)
+# Three source columns hold a slash-separated list rather than one value, so
+# the obvious query against them is wrong: `special_condition = 'Fatal'` misses
+# every row that also carries another condition, and `LIKE '%Fatal%'` is not
+# the same question. Each is lifted into a table of one row per value.
+#
+# The source columns stay exactly as they were. These tables are additive:
+# nothing that converted before converts differently now, and a consumer that
+# has never heard of them reads the same database it always did.
+#
+# `other_associate_factor` needs a third column because its values carry a
+# statute: `VC SECTION VIOLATED - VC 22107`. Left whole, grouping on
+# `VC SECTION VIOLATED` finds 10,188 of the 51,355 rows that mean it.
+
+CRASH_SPECIAL_CONDITIONS = Table(
+    name="crash_special_conditions",
+    primary_key=("collision_id", "special_condition"),
+    # The primary key answers "what conditions does this crash have"; this
+    # index answers "which crashes are Fatal", which is the reason the table
+    # exists at all.
+    indexes=(("special_condition",),),
+    columns=(
+        Column("collision_id", INTEGER, to_int, references="crashes(collision_id)"),
+        Column("special_condition", TEXT, to_text),
+    ),
+)
+
+PARTY_SPECIAL_INFORMATION = Table(
+    name="party_special_information",
+    primary_key=("party_id", "special_information"),
+    indexes=(("special_information",),),
+    columns=(
+        Column("party_id", INTEGER, to_int, references="parties(party_id)"),
+        Column("special_information", TEXT, to_text),
+    ),
+)
+
+PARTY_OTHER_ASSOCIATE_FACTORS = Table(
+    name="party_other_associate_factors",
+    # The factor alone, not the factor and its statute: no party row in any
+    # published year names the same factor twice, so the statute is a payload
+    # rather than part of the identity.
+    primary_key=("party_id", "other_associate_factor"),
+    indexes=(("other_associate_factor",),),
+    columns=(
+        Column("party_id", INTEGER, to_int, references="parties(party_id)"),
+        Column("other_associate_factor", TEXT, to_text),
+        Column("other_associate_factor_detail", TEXT, to_text),
+    ),
+)
+
+
+@dataclass(frozen=True)
+class MultiValuedColumn:
+    """A parent column holding a list, and the table its values are lifted into.
+
+    `splits_detail` is opt-in rather than automatic. `other_associate_factor`
+    spells a violation as `VC SECTION VIOLATED - VC 22107` and wants the
+    split; `special_condition` contains the value
+    `Farm Labor Vehicle - Uncertified`, where the same separator is part of
+    the name and splitting on it would halve a real value.
+    """
+
+    parent: Table
+    source_column: str
+    table: Table
+    separator: str = " / "
+    splits_detail: bool = False
+
+    @property
+    def parent_key(self) -> str:
+        return self.parent.primary_key[0]
+
+
+MULTI_VALUED_COLUMNS = (
+    MultiValuedColumn(CRASHES, "special_condition", CRASH_SPECIAL_CONDITIONS),
+    MultiValuedColumn(PARTIES, "special_information", PARTY_SPECIAL_INFORMATION),
+    MultiValuedColumn(
+        PARTIES,
+        "other_associate_factor",
+        PARTY_OTHER_ASSOCIATE_FACTORS,
+        splits_detail=True,
+    ),
+)
+
+
+def multi_valued_for(table: Table) -> tuple[MultiValuedColumn, ...]:
+    """The list-valued columns lifted out of one parent table."""
+    return tuple(column for column in MULTI_VALUED_COLUMNS if column.parent is table)
+
+
+ALL_TABLES = (
+    CRASHES,
+    PARTIES,
+    VEHICLES,
+    INJURED_WITNESS_PASSENGERS,
+    CRASH_SPECIAL_CONDITIONS,
+    PARTY_SPECIAL_INFORMATION,
+    PARTY_OTHER_ASSOCIATE_FACTORS,
+    METADATA,
+)
 
 
 def source_headers(*tables: Table) -> frozenset[str]:

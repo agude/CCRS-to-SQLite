@@ -18,13 +18,18 @@ build/
 tmp_data/
 *.sqlite3
 
-# Scratch files. These are working notes and one-shot analyses kept in the
-# working tree; anything durable belongs in scripts/, which is tracked.
+# Scratch files. Working notes, and the one-shot scripts that answer a
+# question about the data once. Those are written, run, read and thrown away
+# --- they are not part of the package and are deliberately not tracked.
+# `scripts/` holds the opposite thing: tools that reproduce a tracked
+# artifact, such as the golden test fixture.
 plan.md
 test.md
 convert.log
 analyze_years.py
+audit_columns.py
 port_make_map.py
+profile_years.py
 section8.txt
 verify_makes.py
 verify_quirks.py

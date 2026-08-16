@@ -1,4 +1,4 @@
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 
 CREATE TABLE crashes (
     collision_id INTEGER PRIMARY KEY,
@@ -161,6 +161,25 @@ CREATE TABLE injured_witness_passengers (
     is_vovc_notified INTEGER
 ) STRICT;
 
+CREATE TABLE crash_special_conditions (
+    collision_id INTEGER REFERENCES crashes(collision_id),
+    special_condition TEXT,
+    PRIMARY KEY (collision_id, special_condition)
+) STRICT;
+
+CREATE TABLE party_special_information (
+    party_id INTEGER REFERENCES parties(party_id),
+    special_information TEXT,
+    PRIMARY KEY (party_id, special_information)
+) STRICT;
+
+CREATE TABLE party_other_associate_factors (
+    party_id INTEGER REFERENCES parties(party_id),
+    other_associate_factor TEXT,
+    other_associate_factor_detail TEXT,
+    PRIMARY KEY (party_id, other_associate_factor)
+) STRICT;
+
 CREATE TABLE metadata (
     record_type TEXT NOT NULL,
     table_name TEXT NOT NULL,
@@ -186,3 +205,9 @@ CREATE INDEX index_parties_collision_id_party_number ON parties (collision_id, p
 CREATE INDEX index_vehicles_collision_id ON vehicles (collision_id);
 
 CREATE INDEX index_injured_witness_passengers_collision_id_party_number ON injured_witness_passengers (collision_id, party_number);
+
+CREATE INDEX index_crash_special_conditions_special_condition ON crash_special_conditions (special_condition);
+
+CREATE INDEX index_party_special_information_special_information ON party_special_information (special_information);
+
+CREATE INDEX index_party_other_associate_factors_other_associate_factor ON party_other_associate_factors (other_associate_factor);

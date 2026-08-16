@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 from ccrs_to_sqlite.main import SourceFiles, convert
+from ccrs_to_sqlite.schema import ALL_TABLES, METADATA
 
 GOLDEN_DIR = Path(__file__).parent / "data" / "golden"
 EXPECTED_SQL = GOLDEN_DIR / "expected.sql"
@@ -40,15 +41,23 @@ def _sql_value(value: object) -> str:
 
 
 def _dump_data(connection: sqlite3.Connection) -> str:
-    tables = ("crashes", "parties", "vehicles", "injured_witness_passengers")
+    """Every data table, ordered by its primary key so the dump is stable.
+
+    Driven from the schema rather than a list written out here: a table added
+    to the schema and forgotten in this function would be a table the golden
+    test silently stops covering. `metadata` is the one exclusion, because it
+    records the wall-clock time of the load and can never match a snapshot.
+    """
     lines: list[str] = []
-    for table in tables:
-        cols = [row[1] for row in connection.execute(f"PRAGMA table_info({table})").fetchall()]
-        order = "party_id, vehicle_number" if table == "vehicles" else cols[0]
-        rows = connection.execute(f"SELECT * FROM {table} ORDER BY {order}").fetchall()
+    for table in ALL_TABLES:
+        if table is METADATA:
+            continue
+
+        order = ", ".join(table.primary_key) or table.column_names[0]
+        rows = connection.execute(f"SELECT * FROM {table.name} ORDER BY {order}").fetchall()
         for row in rows:
             values = ", ".join(_sql_value(v) for v in row)
-            lines.append(f"INSERT INTO {table} VALUES ({values});")
+            lines.append(f"INSERT INTO {table.name} VALUES ({values});")
         lines.append("")
 
     return "\n".join(lines)
@@ -80,7 +89,15 @@ def test_golden_row_counts(golden_database: Path) -> None:
     with closing(sqlite3.connect(golden_database)) as con:
         counts = {
             table: con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-            for table in ("crashes", "parties", "vehicles", "injured_witness_passengers")
+            for table in (
+                "crashes",
+                "parties",
+                "vehicles",
+                "injured_witness_passengers",
+                "crash_special_conditions",
+                "party_special_information",
+                "party_other_associate_factors",
+            )
         }
 
     assert counts == {
@@ -88,7 +105,26 @@ def test_golden_row_counts(golden_database: Path) -> None:
         "parties": 61,
         "vehicles": 68,
         "injured_witness_passengers": 75,
+        "crash_special_conditions": 2,
+        "party_special_information": 62,
+        "party_other_associate_factors": 61,
     }
+
+
+def test_golden_associate_factors_keep_their_statute(golden_database: Path) -> None:
+    """The sample carries the code/detail case; the list case is covered in test_load.
+
+    No party in the sample names two factors, because the sample was curated
+    before this table existed and regenerating it needs all 33 source files.
+    """
+    with closing(sqlite3.connect(golden_database)) as con:
+        with_statute = con.execute(
+            "SELECT COUNT(*) FROM party_other_associate_factors "
+            "WHERE other_associate_factor = 'VC SECTION VIOLATED' "
+            "AND other_associate_factor_detail IS NOT NULL"
+        ).fetchone()[0]
+
+    assert with_statute >= 1
 
 
 def test_golden_ragged_row_is_skipped(golden_database: Path) -> None:

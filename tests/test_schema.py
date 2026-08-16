@@ -258,6 +258,9 @@ DECLARED_FOREIGN_KEYS = [
     ("vehicles", "party_id", "parties", "party_id"),
     ("vehicles", "collision_id", "crashes", "collision_id"),
     ("injured_witness_passengers", "collision_id", "crashes", "collision_id"),
+    ("crash_special_conditions", "collision_id", "crashes", "collision_id"),
+    ("party_special_information", "party_id", "parties", "party_id"),
+    ("party_other_associate_factors", "party_id", "parties", "party_id"),
 ]
 
 

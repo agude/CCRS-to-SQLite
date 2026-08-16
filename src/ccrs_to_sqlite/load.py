@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import TextIO
 
 from ccrs_to_sqlite import __version__
-from ccrs_to_sqlite.converters import ISO_DATETIME_FORMAT
+from ccrs_to_sqlite.converters import ISO_DATETIME_FORMAT, split_code_and_detail
 from ccrs_to_sqlite.open_record import ParseErrorMode, open_source_file
 from ccrs_to_sqlite.schema import (
     ALL_TABLES,
@@ -38,17 +38,20 @@ from ccrs_to_sqlite.schema import (
     INJURED_SOURCE_HEADERS,
     INJURED_WITNESS_PASSENGERS,
     METADATA,
+    MULTI_VALUED_COLUMNS,
     ORPHAN_COUNT_RECORD,
     PARTIES,
     PARTIES_SOURCE_HEADERS,
     SCHEMA_VERSION,
     VEHICLES,
+    MultiValuedColumn,
     SQLiteValue,
     Table,
     check_expected_headers,
     column_positions,
     convert_row,
     index_header_row,
+    multi_valued_for,
 )
 from ccrs_to_sqlite.vehicles import VehiclePlan, plan_vehicles, vehicle_rows
 
@@ -88,6 +91,11 @@ class SourceKind:
     expected_headers: frozenset[str]
     # Only parties rows carry inline vehicles to lift into their own table.
     splits_vehicles: bool = False
+
+    @property
+    def multi_valued(self) -> tuple[MultiValuedColumn, ...]:
+        """The list-valued columns lifted out of this file's table."""
+        return multi_valued_for(self.table)
 
 
 CRASHES_SOURCE = SourceKind("crashes", CRASHES, CRASHES_SOURCE_HEADERS)
@@ -138,6 +146,9 @@ class LoadReport:
     vehicles_loaded: int = 0
     # Rows kept whose inline vehicle columns could not be converted.
     vehicles_skipped: int = 0
+    # Junction rows written, keyed by table name. A source row contributes one
+    # per value in its list-valued columns, so usually one and often none.
+    junction_loaded: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -347,9 +358,13 @@ def load_source_file(
                     path, reader.line_num, converted.vehicle_error, strict, progress
                 )
 
-            batches.add(converted.values, converted.vehicles)
+            batches.add(converted.values, converted.vehicles, converted.junctions)
             report.rows_loaded += 1
             report.vehicles_loaded += len(converted.vehicles)
+            for table_name, junction in converted.junctions.items():
+                report.junction_loaded[table_name] = report.junction_loaded.get(
+                    table_name, 0
+                ) + len(junction)
             if report.rows_read % PROGRESS_INTERVAL == 0:
                 print(f"{path.name}: {report.rows_read:,} rows", file=progress)
 
@@ -416,6 +431,24 @@ def record_file_load(
         rows_loaded=report.rows_loaded,
         rows_skipped=report.rows_skipped,
     )
+    # Every junction table this file fed, named whether or not it received
+    # anything, for the same reason vehicles is: silence in the log would be
+    # indistinguishable from a table that was never filled.
+    for column in MULTI_VALUED_COLUMNS:
+        if column.parent.name != report.table_name:
+            continue
+
+        _record_metadata(
+            connection,
+            record_type=FILE_LOAD_RECORD,
+            source_file=report.source_file,
+            table_name=column.table.name,
+            year_label=year_label,
+            rows_read=report.rows_loaded,
+            rows_loaded=report.junction_loaded.get(column.table.name, 0),
+            rows_skipped=0,
+        )
+
     if not report.splits_vehicles:
         return
 
@@ -474,12 +507,82 @@ def _record_metadata(
 
 
 @dataclass(frozen=True)
+class JunctionPlan:
+    """Where a list-valued column's key and value sit on a converted row."""
+
+    column: MultiValuedColumn
+    key_index: int
+    value_index: int
+
+
+def plan_junctions(table: Table) -> tuple[JunctionPlan, ...]:
+    """Resolve each of a table's list-valued columns to positions, once per file."""
+    names = table.column_names
+    return tuple(
+        JunctionPlan(
+            column=column,
+            key_index=names.index(column.parent_key),
+            value_index=names.index(column.source_column),
+        )
+        for column in multi_valued_for(table)
+    )
+
+
+def junction_rows(
+    plans: Sequence[JunctionPlan],
+    values: Sequence[SQLiteValue],
+) -> dict[str, list[list[SQLiteValue]]]:
+    """Lift one converted row's list-valued columns into junction rows.
+
+    Derived from the converted values rather than the raw cells, so the
+    stripping and the empty-is-NULL rule are already applied and cannot drift
+    from what the parent column stores.
+
+    Nothing here can fail: these are string splits of a value that already
+    converted. That is why there is no error path to match the vehicles one.
+
+    Identical values within one cell collapse, the way a road condition
+    repeated on both sides of its separator does. A cell naming two *different*
+    statutes for one factor would instead collide on the junction table's
+    primary key --- no published row does, and inventing a rule for it would
+    be guessing at data that does not exist.
+    """
+    rows: dict[str, list[list[SQLiteValue]]] = {}
+    for plan in plans:
+        key = values[plan.key_index]
+        listed = values[plan.value_index]
+        if key is None or listed is None:
+            continue
+
+        made: list[list[SQLiteValue]] = []
+        for part in str(listed).split(plan.column.separator):
+            atom = part.strip()
+            if not atom:
+                continue
+
+            if plan.column.splits_detail:
+                code, detail = split_code_and_detail(atom)
+                candidate: list[SQLiteValue] = [key, code, detail]
+            else:
+                candidate = [key, atom]
+
+            if candidate not in made:
+                made.append(candidate)
+
+        if made:
+            rows[plan.column.table.name] = made
+
+    return rows
+
+
+@dataclass(frozen=True)
 class _ConvertedRow:
     """One source row turned into rows to insert, plus whatever went wrong."""
 
     values: list[SQLiteValue]
     vehicles: list[list[SQLiteValue]]
     vehicle_error: ValueError | None = None
+    junctions: dict[str, list[list[SQLiteValue]]] = field(default_factory=dict)
 
 
 @dataclass
@@ -492,6 +595,7 @@ class _SourceFilePlan:
     primary_key_name: str | None
     primary_key_index: int | None
     vehicle_plan: VehiclePlan | None
+    junction_plans: tuple[JunctionPlan, ...] = ()
 
     def convert(self, row: Sequence[str]) -> _ConvertedRow:
         """Convert one raw row, raising ValueError if the row itself cannot be used.
@@ -508,13 +612,15 @@ class _SourceFilePlan:
         if self.primary_key_index is not None and values[self.primary_key_index] is None:
             raise ValueError(f"{self.kind.table.name}.{self.primary_key_name} is empty")
 
+        junctions = junction_rows(self.junction_plans, values)
+
         if self.vehicle_plan is None:
-            return _ConvertedRow(values, [])
+            return _ConvertedRow(values, [], junctions=junctions)
 
         try:
-            return _ConvertedRow(values, vehicle_rows(self.vehicle_plan, row))
+            return _ConvertedRow(values, vehicle_rows(self.vehicle_plan, row), junctions=junctions)
         except ValueError as error:
-            return _ConvertedRow(values, [], vehicle_error=error)
+            return _ConvertedRow(values, [], vehicle_error=error, junctions=junctions)
 
 
 def _plan_source_file(
@@ -539,6 +645,7 @@ def _plan_source_file(
             kind.table.column_names.index(primary_key) if primary_key is not None else None
         ),
         vehicle_plan=plan_vehicles(header_positions) if kind.splits_vehicles else None,
+        junction_plans=plan_junctions(kind.table),
     )
 
 
@@ -553,10 +660,18 @@ class _Batches:
     batch_size: int = BATCH_SIZE
     table_rows: list[list[SQLiteValue]] = field(default_factory=list)
     vehicle_rows: list[list[SQLiteValue]] = field(default_factory=list)
+    junction_rows: dict[str, list[list[SQLiteValue]]] = field(default_factory=dict)
 
-    def add(self, table_values: list[SQLiteValue], vehicles: list[list[SQLiteValue]]) -> None:
+    def add(
+        self,
+        table_values: list[SQLiteValue],
+        vehicles: list[list[SQLiteValue]],
+        junctions: dict[str, list[list[SQLiteValue]]],
+    ) -> None:
         self.table_rows.append(table_values)
         self.vehicle_rows.extend(vehicles)
+        for table_name, rows in junctions.items():
+            self.junction_rows.setdefault(table_name, []).extend(rows)
         if len(self.table_rows) >= self.batch_size:
             self.flush()
 
@@ -571,6 +686,14 @@ class _Batches:
         if self.vehicle_rows:
             self.connection.executemany(VEHICLES.insert_sql(), self.vehicle_rows)
             self.vehicle_rows.clear()
+
+        # The parent rows went in first, so a junction row can never reference
+        # a parent this batch has not yet written.
+        for column in self.kind.multi_valued:
+            rows = self.junction_rows.get(column.table.name)
+            if rows:
+                self.connection.executemany(column.table.insert_sql(), rows)
+                rows.clear()
 
 
 def _warn_skipped_row(

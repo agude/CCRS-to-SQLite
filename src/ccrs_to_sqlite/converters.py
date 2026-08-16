@@ -195,6 +195,29 @@ def to_time_description(value: str) -> str | None:
     return stripped
 
 
+def split_code_and_detail(
+    value: str, separator: str = ROAD_CONDITION_SEPARATOR
+) -> tuple[str, str | None]:
+    """Split `CODE - free text` into its two halves.
+
+    The detail is None when there is none, and also when every part merely
+    repeats the code: `X - X` is duplication rather than a second value, and
+    comparing every part rather than just the second handles the three-part
+    values too.
+
+    Shared by the road conditions and by `other_associate_factor`, which
+    spells a violation as `VC SECTION VIOLATED - VC 22107`. The caller decides
+    whether its column uses this convention at all --- `special_condition`
+    contains the atom `Farm Labor Vehicle - Uncertified`, where the separator
+    is part of the name and splitting on it would halve a real value.
+    """
+    code, *rest = (part.strip() for part in value.split(separator))
+    if not rest or all(part == code for part in rest):
+        return code, None
+
+    return code, separator.join(rest)
+
+
 def to_road_condition(value: str) -> str | None:
     """Return the coded half of a road condition cell, or None when empty.
 
@@ -205,7 +228,7 @@ def to_road_condition(value: str) -> str | None:
     if not stripped:
         return None
 
-    return stripped.split(ROAD_CONDITION_SEPARATOR)[0].strip()
+    return split_code_and_detail(stripped)[0]
 
 
 def to_road_condition_detail(value: str) -> str | None:
@@ -243,11 +266,7 @@ def to_road_condition_detail(value: str) -> str | None:
     if not stripped:
         return None
 
-    code, *rest = (part.strip() for part in stripped.split(ROAD_CONDITION_SEPARATOR))
-    if not rest or all(part == code for part in rest):
-        return None
-
-    return ROAD_CONDITION_SEPARATOR.join(rest)
+    return split_code_and_detail(stripped)[1]
 
 
 def to_time_of_day(datetime_value: str, description_value: str) -> str | None:
