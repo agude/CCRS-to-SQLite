@@ -18,10 +18,10 @@ build/
 tmp_data/
 *.sqlite3
 
-# Scratch files
+# Scratch files. These are working notes and one-shot analyses kept in the
+# working tree; anything durable belongs in scripts/, which is tracked.
 plan.md
 test.md
-profile_years.py
 convert.log
 analyze_years.py
 port_make_map.py
