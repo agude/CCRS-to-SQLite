@@ -287,10 +287,37 @@ Measured across all 4,591,340 published crashes:
 - **`is_deleted` is false on every row**, confirmed across all 4.6M. The
   published files carry only the current version of each report, so the
   column is present for fidelity and tells you nothing.
+- **Four more columns carry less than their name promises.** All four are
+  kept for fidelity, and all four counts are over every published row rather
+  than a sample:
+  - **`is_attachments_mailed` is empty on all 4,606,867 crashes.** Never
+    once true. It is a column heading with no data behind it.
+  - **`vehicles.is_towed` is empty on every row that came from a party's
+    *second* vehicle group** — 0 of 9,082,293. The first group's `is_towed`
+    is populated normally, so this is an asymmetry between the two inline
+    groups, not a dead column: read it only where `vehicle_number = 1`.
+  - **`city_is_active` is true on all but 59 rows** and is never false.
+  - **`is_at_fault` is a flag, not a boolean, in ten of eleven years.** It
+    is `True` or empty; `False` appears on 82,958 of 9,082,293 party rows,
+    and **81,034 of those are 2021 alone**, with a smaller run in 2020.
+    2016, 2022, 2025 and 2026 have none at all. So `WHERE is_at_fault = 0`
+    looks like a working filter and silently returns something close to a
+    2021-only sample. Treat `NULL` as "not flagged at fault", and do not
+    read `False` as a populated negative.
+- **`number_injured` and `number_killed` can be negative.** Two rows each
+  hold `-1` in the 2025 file. Stored as they came.
+- **`total_lanes` and `thru_lanes` contain speed limits.** 772 rows put more
+  than twelve lanes in `total_lanes`, including 275 rows of exactly `65`.
+  Sanity-bound them before averaging.
 - **`special_condition` really is multi-valued**, slash separated, and stays
   raw. 18 values appear, and 6.2%–8.0% of non-empty cells carry more than one
   in every year measured, so a `LIKE '%Fatal%'` is not the same question as
-  `= 'Fatal'`. A junction table is a later release.
+  `= 'Fatal'`. A junction table is a later release. Two smaller columns
+  behave the same way and also stay raw: `parties.special_information`
+  (six values, slash separated, 0.1% of non-empty cells carry two) and
+  `parties.other_associate_factor`, which manages both conventions at once —
+  a slash list on 1.9% of values and a `" - "` code/detail pair such as
+  `VC SECTION VIOLATED - 21658(a)` on 6.8%.
 - **The road conditions are not multi-valued**, though they look it. Each
   source column reads as a code joined to free text by `" - "`, so each fills
   two columns here: `road_condition_1` with one of eight values, and

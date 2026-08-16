@@ -105,6 +105,19 @@ adheres to [Semantic Versioning][semver].
 - `injured_wit_pass_id` is now `injured_witness_passenger_id`, matching the
   table it lives in and the treatment every other inherited name got.
 
+### Documentation
+
+- An audit of all 147 mapped columns against all 33 published files
+  (19,161,779 rows) found no converter failure, no leading zero in any
+  INTEGER column, no boolean value other than `True`/`False`/empty, and no
+  missing or unexpected header in any year. The column *types* are sound.
+- What it did find is documented in the README's caveats: four columns whose
+  name promises more than the data carries (`is_attachments_mailed` empty on
+  every row, `vehicles.is_towed` empty for every second vehicle group,
+  `city_is_active` never false, and `is_at_fault` whose `False` is 98% one
+  year), two further multi-valued columns, negative casualty counts, and
+  speed limits entered into the lane-count columns.
+
 ### Not yet implemented
 
 - A `special_condition` junction table. The column is genuinely multi-valued
