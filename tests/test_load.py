@@ -355,6 +355,20 @@ def test_a_ragged_row_is_skipped_and_counted(tmp_path, connection, progress):
     assert stored(connection, CRASHES, "collision_id") == [(1,), (2,)]
 
 
+def test_an_unterminated_quoted_field_stops_the_load(tmp_path, connection, progress):
+    """A CSV parser must not treat a truncated quoted final cell as a valid row."""
+    path = write_source_file(
+        tmp_path,
+        "crashes",
+        [a_crash(1), a_crash(2, **{"isaoionesameaslocation": "False"})],
+    )
+    content = path.read_text(encoding="utf-8")
+    path.write_text(content.removesuffix("False\n") + '"False', encoding="utf-8")
+
+    with pytest.raises(ValueError, match=r"crashes_2025\.csv:3: unexpected end of data"):
+        load(connection, path, CRASHES_SOURCE, progress)
+
+
 def test_a_file_ending_mid_row_is_called_out_as_a_probable_truncation(
     tmp_path, connection, progress
 ):

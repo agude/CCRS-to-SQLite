@@ -331,7 +331,7 @@ def load_source_file(
     print(f"{path.name}: reading into {kind.table.name}", file=progress)
 
     with open_source_file(path, parse_error) as source_file, _relaxed_field_size_limit():
-        reader = csv.reader(source_file)
+        reader = csv.reader(source_file, strict=True)
         plan = _plan_source_file(reader, kind, path.name)
         batches = _Batches(connection, kind, guard, path.name, batch_size)
 
