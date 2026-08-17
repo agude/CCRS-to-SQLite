@@ -211,6 +211,24 @@ def test_a_gzipped_source_is_logged_under_its_own_name(tmp_path, sources, progre
     assert logged == [("crashes_2025.csv.gz", "2025"), ("crashes_2025.csv.gz", "2025")]
 
 
+def test_main_reports_a_truncated_gzip_without_a_traceback(tmp_path, capsys):
+    source = write_source_file(tmp_path, "crashes", [a_crash(1)])
+    compressed = source.with_suffix(".csv.gz")
+    compressed.write_bytes(gzip.compress(source.read_bytes())[:-8])
+    source.unlink()
+    database = tmp_path / "out.sqlite3"
+
+    exit_code = main(["--crashes", str(compressed), "--output-file", str(database)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert (
+        "error: Compressed file ended before the end-of-stream marker was reached" in captured.err
+    )
+    assert "Traceback" not in captured.err
+    assert not database.exists()
+
+
 def test_convert_refuses_to_overwrite_an_existing_database(tmp_path, sources, progress):
     database = tmp_path / "ccrs.sqlite3"
     database.write_text("not really a database", encoding="utf-8")
@@ -266,13 +284,24 @@ def test_a_failed_run_leaves_no_partial_database(tmp_path, progress):
     assert list(tmp_path.glob(".*partial")) == []
 
 
-def test_a_stale_partial_file_does_not_block_a_retry(tmp_path, sources, progress):
+def test_a_stale_partial_file_is_not_deleted_by_a_new_conversion(tmp_path, sources, progress):
     database = tmp_path / "ccrs.sqlite3"
-    (tmp_path / ".ccrs.sqlite3.partial").write_text("left over", encoding="utf-8")
+    stale_partial = tmp_path / ".ccrs.sqlite3.partial"
+    stale_partial.write_text("left over", encoding="utf-8")
 
     convert(sources, database, progress=progress)
 
     assert rows(database, "SELECT COUNT(*) FROM crashes") == [(2,)]
+    assert stale_partial.read_text(encoding="utf-8") == "left over"
+
+
+def test_convert_rejects_empty_source_collections(tmp_path, progress):
+    database = tmp_path / "empty.sqlite3"
+
+    with pytest.raises(ValueError, match="at least one source file"):
+        convert(SourceFiles(), database, progress=progress)
+
+    assert not database.exists()
 
 
 def test_crashes_load_before_the_tables_that_reference_them(tmp_path, sources):

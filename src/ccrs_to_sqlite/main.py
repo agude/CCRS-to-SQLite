@@ -12,6 +12,7 @@ import csv
 import os
 import sqlite3
 import sys
+import tempfile
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -85,6 +86,9 @@ def convert(
     """
     progress = sys.stderr if progress is None else progress
 
+    if not sources:
+        raise ValueError("give at least one source file")
+
     _check_sources_are_readable(sources)
 
     if output_file.exists():
@@ -93,8 +97,14 @@ def convert(
             f"path with --output-file; refusing to overwrite a database."
         )
 
-    temporary_file = output_file.with_name(f".{output_file.name}.partial")
-    temporary_file.unlink(missing_ok=True)
+    with tempfile.NamedTemporaryFile(
+        prefix=f".{output_file.name}.",
+        suffix=".partial",
+        dir=output_file.parent,
+        delete=False,
+    ) as temporary:
+        temporary_file = Path(temporary.name)
+
     try:
         with closing(sqlite3.connect(temporary_file)) as connection:
             _build_database(
@@ -208,6 +218,7 @@ def main(argv: list[str] | None = None) -> int:
             parse_error=arguments.parse_error,
         )
     except (
+        EOFError,
         OSError,
         ValueError,
         csv.Error,
