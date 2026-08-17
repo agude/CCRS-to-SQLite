@@ -1,0 +1,2 @@
+# Golden fixtures retain literal whitespace from CCRS source cells.
+tests/data/golden/*.csv -whitespace

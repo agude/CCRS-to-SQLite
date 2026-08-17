@@ -101,14 +101,25 @@ def test_golden_row_counts(golden_database: Path) -> None:
         }
 
     assert counts == {
-        "crashes": 32,
-        "parties": 61,
-        "vehicles": 68,
-        "injured_witness_passengers": 75,
+        "crashes": 33,
+        "parties": 63,
+        "vehicles": 70,
+        "injured_witness_passengers": 76,
         "crash_special_conditions": 2,
-        "party_special_information": 62,
-        "party_other_associate_factors": 61,
+        "party_special_information": 63,
+        "party_other_associate_factors": 63,
     }
+
+
+def test_golden_repeated_road_condition_has_no_detail(golden_database: Path) -> None:
+    """`X - X` duplicates the code instead of naming a second road condition."""
+    with closing(sqlite3.connect(golden_database)) as con:
+        road_condition = con.execute(
+            "SELECT road_condition_1, road_condition_1_detail FROM crashes "
+            "WHERE collision_id = 4550253"
+        ).fetchall()
+
+    assert road_condition == [("NO UNUSUAL CONDITIONS", None)]
 
 
 def test_golden_associate_factors_keep_their_statute(golden_database: Path) -> None:

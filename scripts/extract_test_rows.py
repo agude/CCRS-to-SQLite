@@ -53,7 +53,8 @@ from pathlib import Path
 #   98939  unmapped make
 #   98946  two-tone color + unmapped make
 #
-# 2025 (ragged row and neighbors):
+# 2025 (repeated road condition, ragged row and neighbors):
+#   4550253  road_condition_1 "X - X" duplicate code
 #   4649435  neighbor after ragged row
 #   4649436  the ragged row's crash (its only party is skipped → 0 parties)
 #   4649437  neighbor before ragged row
@@ -91,6 +92,7 @@ SAMPLE_COLLISION_IDS: frozenset[int] = frozenset(
         98934,
         98939,
         98946,
+        4550253,
         4649435,
         4649436,
         4649437,
