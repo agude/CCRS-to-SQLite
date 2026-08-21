@@ -113,6 +113,10 @@ def test_merz_is_mercedes_and_merc_is_mercury():
         ("GDAN", Make.GREAT_DANE, "semi-trailers; GREAT DANE also appears"),
         ("MIFU", Make.MITSUBISHI, "OUTLANDER, LANCER, MIRAGE, ECLIPSE"),
         ("THOB", Make.THOMAS, "96% school buses; HDX is a Thomas Built model"),
+        ("GENESIS", Make.GENESIS, "GV80, G70, G80 models; 355 rows in 2025"),
+        ("RIVIAN", Make.RIVIAN, "R1S, R1T models; 313 rows in 2025"),
+        ("NABI", Make.NABI, "North American Bus Industries; transit buses, 296 rows in 2025"),
+        ("NFLYR", Make.NEW_FLYER, "New Flyer; transit buses, 261 rows in 2025"),
     ],
 )
 def test_the_codes_verified_against_the_data_stay_mapped(raw_string, expected, evidence):

@@ -45,7 +45,7 @@ class Make(StrEnum):
     `@unique` is load-bearing rather than decoration. Two members declared with
     the same value do not raise on their own --- the second silently becomes an
     alias of the first, disappears from iteration, and takes its raw strings
-    with it into the other maker. With 83 makers merged from two source maps
+    with it into the other maker. With 87 makers merged from two source maps
     that is a live hazard, and it fails at import here instead.
     """
 
@@ -76,6 +76,7 @@ class Make(StrEnum):
     FORD = "FORD"
     FREIGHTLINER = "FREIGHTLINER"
     GEO = "GEO"
+    GENESIS = "GENESIS"
     GILLIG = "GILLIG"
     GMC = "GMC"
     GREAT_DANE = "GREAT DANE"
@@ -105,6 +106,8 @@ class Make(StrEnum):
     MERCURY = "MERCURY"
     MINI = "MINI"
     MITSUBISHI = "MITSUBISHI"
+    NABI = "NABI"
+    NEW_FLYER = "NEW FLYER"
     NISSAN = "NISSAN"
     OLDSMOBILE = "OLDSMOBILE"
     PETERBILT = "PETERBILT"
@@ -113,6 +116,7 @@ class Make(StrEnum):
     PORSCHE = "PORSCHE"
     RAD_POWER_BIKES = "RAD POWER BIKES"
     RAM = "RAM"
+    RIVIAN = "RIVIAN"
     SAAB = "SAAB"
     SATURN = "SATURN"
     SCHWINN = "SCHWINN"
@@ -341,6 +345,19 @@ RAW_STRINGS_BY_MAKE: Mapping[Make, tuple[str, ...]] = {
         "FREIGHTLINER CORP",
     ),
     Make.GEO: ("GEO",),
+    # The Genesis brand, split from Hyundai in 2016. Verified against model
+    # columns (GV80, G70, G80). `HYUNDAI GENESIS`, the pre-spinoff car, is
+    # deliberately left unmapped, as are the unrelated RV and bus makers that
+    # borrow the name (`GENESIS SUPREME RV`, `GENESIS ASTRA`).
+    Make.GENESIS: (
+        "GENE",
+        "GENS",
+        "GENESIS",
+        "GENISIS",
+        "GENISES",
+        "GENSIS",
+        "GENNESIS",
+    ),
     Make.GILLIG: (
         "GILG",
         "GILL",
@@ -635,6 +652,30 @@ RAW_STRINGS_BY_MAKE: Mapping[Make, tuple[str, ...]] = {
         "MITSUBIS",
         "MITSUBISHI",
     ),
+    # North American Bus Industries, verified against transit-authority
+    # vehicle types. Compound spellings (`NABI BUS`) are left for a later
+    # additive pass.
+    Make.NABI: ("NABI",),
+    # New Flyer, the transit bus maker. The code forms are the four-letter
+    # truncation convention; `WESTERN FLYER`, `BIG FLYER` and friends name
+    # other things and stay out. Compounds (`NEW FLYER BUS`,
+    # `NEW FLYER OF AMERICA`) left for a later additive pass.
+    Make.NEW_FLYER: (
+        "N-FLYR",
+        "NFLY",
+        "NFLYER",
+        "NFLYR",
+        "NWFLY",
+        "NWFLYR",
+        "NEWFLYER",
+        "NEWFLYR",
+        "NEW FLY",
+        "NEW FLYER",
+        "NEW FLYERS",
+        "NEW FLYR",
+        "NW FLYER",
+        "NEWY FLYER",
+    ),
     Make.NISSAN: (
         "NII",
         "NIS",
@@ -744,6 +785,8 @@ RAW_STRINGS_BY_MAKE: Mapping[Make, tuple[str, ...]] = {
         "RAD POWER BIKES",
     ),
     Make.RAM: ("RAM", "RAN", "RAM/", "RAM 2500"),
+    # Verified against model columns (R1S, R1T).
+    Make.RIVIAN: ("RIVIAN",),
     Make.SAAB: ("SAAB",),
     Make.SATURN: (
         "SATN",
