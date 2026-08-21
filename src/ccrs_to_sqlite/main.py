@@ -13,6 +13,7 @@ import os
 import sqlite3
 import sys
 import tempfile
+import zlib
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -222,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         OSError,
         ValueError,
         csv.Error,
+        zlib.error,
         sqlite3.Error,
         DuplicatePrimaryKeyError,
         IncompleteYearError,

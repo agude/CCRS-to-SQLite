@@ -229,6 +229,32 @@ def test_main_reports_a_truncated_gzip_without_a_traceback(tmp_path, capsys):
     assert not database.exists()
 
 
+def test_main_reports_a_corrupt_gzip_without_a_traceback(tmp_path, capsys):
+    """Corruption inside the deflate stream raises zlib.error, not EOFError.
+
+    Truncation cuts the footer and surfaces as EOFError; a flipped bit in the
+    deflate block header surfaces as zlib.error instead, which is neither an
+    OSError nor a ValueError. The flip lands just past the ten-byte gzip
+    header: mid-stream flips can decompress to garbage and fail only the CRC
+    check, which is a BadGzipFile and already handled.
+    """
+    source = write_source_file(tmp_path, "crashes", [a_crash(number) for number in range(1, 500)])
+    compressed = source.with_suffix(".csv.gz")
+    corrupted = bytearray(gzip.compress(source.read_bytes()))
+    corrupted[30] ^= 0xFF
+    compressed.write_bytes(bytes(corrupted))
+    source.unlink()
+    database = tmp_path / "out.sqlite3"
+
+    exit_code = main(["--crashes", str(compressed), "--output-file", str(database)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "error: " in captured.err
+    assert "Traceback" not in captured.err
+    assert not database.exists()
+
+
 def test_convert_refuses_to_overwrite_an_existing_database(tmp_path, sources, progress):
     database = tmp_path / "ccrs.sqlite3"
     database.write_text("not really a database", encoding="utf-8")
