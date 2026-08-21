@@ -74,6 +74,7 @@ class Color(StrEnum):
     COPPER = "COPPER"
     CREAM = "CREAM"
     DARK_BLUE = "DARK BLUE"
+    DARK_GRAY = "DARK GRAY"
     DARK_GREEN = "DARK GREEN"
     GOLD = "GOLD"
     GRAY = "GRAY"
@@ -113,6 +114,9 @@ RAW_STRINGS_BY_COLOR: Mapping[Color, tuple[str, ...]] = {
     # Shades are their own colours, not spellings of blue and green. The
     # hyphenated forms are the same value written the other way round.
     Color.DARK_BLUE: ("DBL", "DARK BLUE", "BLUE- DARK"),
+    # Measured, not assumed: `DARK GRAY` is 29 rows of the 2025 file and the
+    # shade was missing while DARK BLUE and DARK GREEN were both covered.
+    Color.DARK_GRAY: ("DARK GRAY", "DARK GREY"),
     Color.DARK_GREEN: ("DGR", "DARK GREEN", "GREEN- DARK"),
     Color.GOLD: ("GO", "GLD", "GOL", "GOLD"),
     Color.GRAY: ("GEY", "GRA", "GRY", "GRAY", "GREY"),

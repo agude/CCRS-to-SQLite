@@ -73,6 +73,7 @@ def test_codes_and_full_names_land_on_one_color(raw_string, expected):
         ("LBL", Color.LIGHT_BLUE),
         ("DGR", Color.DARK_GREEN),
         ("LGR", Color.LIGHT_GREEN),
+        ("DARK GRAY", Color.DARK_GRAY),
     ],
 )
 def test_shades_stay_distinct_from_their_base_color(raw_string, expected):
