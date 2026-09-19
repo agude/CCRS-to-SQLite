@@ -52,7 +52,7 @@ packages = ["src/ccrs_to_sqlite"]
 
 [tool.hatch.build.targets.sdist]
 # Agent docs are noise for anyone installing from source.
-exclude = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "tmp_data"]
+exclude = ["AGENTS.md", "GEMINI.md", "tmp_data"]
 
 [dependency-groups]
 dev = [
