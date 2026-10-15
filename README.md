@@ -372,12 +372,16 @@ that as a schema change.
 ## Development
 
 ```bash
-just sync           # install dependencies
+just sync           # install the committed dependency lockfile
 just hooks-install  # install the pre-commit hook (once per clone)
-just check          # lint + type-check + test
+just check          # lint + type-check + test + package validation
 ```
 
 `just --list` shows every recipe. See `AGENTS.md` for repo conventions.
+
+`just lock` and `just deps-update` are the only recipes that intentionally
+change the dependency lockfile. Releases use `just release`; the GitHub
+workflow publishes the exact distributions validated by CI.
 
 ## Versioning
 

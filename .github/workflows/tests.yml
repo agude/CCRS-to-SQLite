@@ -1,20 +1,16 @@
-# Thin caller: runs the full CI pipeline. Keeping the jobs in ci.yml
-# (workflow_call) means release.yml runs the exact same pipeline rather than
-# a copy that can drift.
-#
-# Every branch runs on push. Pushing a branch is how changes get tested here;
-# they usually reach main without a pull request, so a trigger that waited for
-# one would leave most changes untested.
+# Thin caller: runs the full CI pipeline on every push and pull request.
+# Keeping the jobs in ci.yml (workflow_call) means release.yml runs the exact
+# same pipeline rather than a copy that can drift.
 name: Tests
 
-on:
-  push:
-  pull_request:
-  workflow_dispatch:
+on: [push, pull_request]
 
 concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   ci:

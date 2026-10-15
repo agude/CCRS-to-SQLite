@@ -22,6 +22,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Programming Language :: Python :: Implementation :: CPython",
     "Topic :: Utilities",
 ]
@@ -59,6 +60,7 @@ exclude = ["AGENTS.md", "GEMINI.md", "tmp_data", ".claude", "plan.md"]
 dev = [
     "pytest>=8.0",
     "pytest-cov>=6.0",
+    "pre-commit>=4.0",
     "ruff>=0.16",
     "mypy>=1.15",
 ]

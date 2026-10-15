@@ -43,13 +43,17 @@ measured reason.
 
 | Verb | Does |
 |---|---|
-| `just sync` | install dependencies |
+| `just lock` | resolve and write the committed lockfile |
+| `just sync` | install the committed lockfile |
+| `just deps-update [PACKAGE=name]` | deliberately update dependencies |
 | `just lint` | ruff check + format check (read-only) |
 | `just format` | ruff format + fix |
 | `just type-check` | mypy strict over `src/` and `tests/` |
 | `just test` | pytest with coverage |
-| `just check` | full gate: lint + type-check + test |
 | `just build` | build the wheel and sdist |
+| `just package-check` | validate built distributions in isolation |
+| `just check` | full gate: lint + type-check + test + package-check |
+| `just release` | validate, tag, and publish through the release helper |
 | `just hooks-install` | install the pre-commit hook once per clone |
 
 ## Data
@@ -61,7 +65,6 @@ samples for the golden test belong in `tests/data/` and are tracked.
 ## Known exceptions
 
 - **`requires-python = ">=3.11"`.** The standard floor is the oldest non-EOL
-  CPython, which is 3.10 until October 2026. 3.10 goes EOL before this
-  package reaches v1.0, so supporting it would mean claiming a version the
-  matrix drops within months.
-*(None besides the Python floor above.)*
+  CPython, which is 3.11 under the current policy. This package starts at
+  3.11 because 3.10 goes EOL before the package reaches v1.0, so supporting
+  it would mean claiming a version the matrix drops within months.
