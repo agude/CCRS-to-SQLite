@@ -51,8 +51,9 @@ pattern = "^__version__(?::\\s*str)?\\s*=\\s*['\"](?P<version>[^'\"]+)['\"]"
 packages = ["src/ccrs_to_sqlite"]
 
 [tool.hatch.build.targets.sdist]
-# Agent docs are noise for anyone installing from source.
-exclude = ["AGENTS.md", "GEMINI.md", "tmp_data"]
+# Agent docs, local task notes, and the working plan are noise for anyone
+# installing from source. .claude/ is not gitignored, so it needs listing.
+exclude = ["AGENTS.md", "GEMINI.md", "tmp_data", ".claude", "plan.md"]
 
 [dependency-groups]
 dev = [
