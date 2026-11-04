@@ -12,6 +12,13 @@ adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- A read-only snapshot validator that records source fingerprints and checks
+  schema, provenance counts, CSV records, integrity, and foreign keys.
+- A read-only source profiler, `scripts/profile_sources.py`, that reports
+  headers, converter outcomes, leading-zero spellings, bounded category
+  values, and make/colour coverage for CCRS CSV and gzip files. It examines
+  1,000 records per file unless `--limit` or `--full` is given. It does not
+  hash files or establish source identity or completeness.
 - Repo scaffolding: uv + hatchling packaging, ruff, mypy strict, pytest with
   a 90% coverage gate, a `justfile` holding the one definition of each
   check, a pre-commit hook that calls it, and CI over CPython 3.11–3.14.
