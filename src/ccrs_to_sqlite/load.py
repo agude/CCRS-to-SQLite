@@ -280,8 +280,18 @@ class PrimaryKeyGuard:
         )
 
 
+# STRICT tables arrived in SQLite 3.37.0. An older library rejects the table
+# option with a syntax error that does not name the cause.
+MIN_SQLITE_VERSION_FOR_STRICT = (3, 37, 0)
+
+
 def create_schema(connection: sqlite3.Connection) -> None:
     """Create every table. Indexes are deliberately left until after loading."""
+    if sqlite3.sqlite_version_info < MIN_SQLITE_VERSION_FOR_STRICT:
+        raise sqlite3.NotSupportedError(
+            f"SQLite {sqlite3.sqlite_version} is too old: the STRICT tables need 3.37.0 or newer"
+        )
+
     for table in ALL_TABLES:
         connection.execute(table.create_table_sql())
 

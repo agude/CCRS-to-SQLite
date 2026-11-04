@@ -28,7 +28,9 @@ until v1.0; see `CHANGELOG.md` for what has landed.
 pip install ccrs-to-sqlite
 ```
 
-The package has no runtime dependencies beyond the standard library.
+The package has no runtime dependencies beyond the standard library. It needs
+SQLite 3.37.0 or newer for `STRICT` tables. An older library is refused before
+any table is created or any row is loaded.
 
 ## Downloading the data
 

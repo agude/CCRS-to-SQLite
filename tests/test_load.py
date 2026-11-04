@@ -778,6 +778,16 @@ def test_the_schema_version_is_stamped_into_the_file(connection):
     assert SCHEMA_VERSION > 0
 
 
+def test_an_sqlite_library_older_than_strict_support_is_refused_by_name(monkeypatch):
+    monkeypatch.setattr(sqlite3, "sqlite_version_info", (3, 36, 0))
+    monkeypatch.setattr(sqlite3, "sqlite_version", "3.36.0")
+
+    with closing(sqlite3.connect(":memory:")) as old_library:
+        with pytest.raises(sqlite3.NotSupportedError, match=r"3\.36\.0.*3\.37\.0"):
+            create_schema(old_library)
+        assert old_library.execute("SELECT count(*) FROM sqlite_master").fetchone()[0] == 0
+
+
 def test_bulk_load_pragmas_take_effect(connection):
     journal_mode = connection.execute("PRAGMA journal_mode").fetchone()[0]
 
