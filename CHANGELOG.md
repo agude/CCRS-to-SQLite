@@ -12,6 +12,8 @@ adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- Tested SQL preparation for maps, COVID comparisons, DST weekday matching,
+  and recorded pedestrian-person evidence. Full-data acceptance remains open.
 - A read-only snapshot validator that records source fingerprints and checks
   schema, provenance counts, CSV records, integrity, and foreign keys.
 - A read-only source profiler, `scripts/profile_sources.py`, that reports

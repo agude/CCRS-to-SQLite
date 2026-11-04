@@ -385,17 +385,34 @@ From v1.0 the schema is frozen: anything that changes the data stored for
 input that already converted waits for the next major release. Renaming a
 column, retyping one, or changing how a value is normalized all count.
 
+Apply that rule to existing data tables and values, rather than comparing
+database bytes: provenance timestamps naturally change on each conversion.
+Retaining a raw value makes normalization auditable; it does not exempt a
+change to the normalized value from this policy.
+
+| Change after v1.0 | Release treatment |
+|---|---|
+| Map a previously unmapped make or colour, changing NULL to a value | Major: existing input produces a different stored value. |
+| Correct an existing mapping | Major: queries against the normalized value change. |
+| Accept input that previously made the entire conversion fail | Minor, provided successful existing conversions keep their tables and values. |
+| Load rows that were previously skipped during a successful conversion | Major: existing input produces different rows. |
+| Add a lookup table or analytical view without changing existing tables, values, or view definitions | Minor: it provides an additional query interface. |
+| Fix diagnostics or output-file handling without changing successful conversions' data | Patch, provided existing CLI invocations remain valid. |
+
+Breaking an existing CLI invocation also requires a major release. Removing
+or changing an existing analytical view's output is a major change.
+
 Three things deliberately do not count, because they change how the database
 is reached rather than what it already said:
 
 - adding or removing an index
 - `PRAGMA user_version`, which is bumped precisely so consumers can see a
   schema change coming
-- adding a whole new table, as long as every existing table keeps every
+- adding a whole new table or view, as long as every existing table keeps every
   column it had, holding what it held. A query written against the old
-  schema returns the same rows it always did; a table it has never heard of
-  cannot change that. Removing or repurposing a table is a different matter
-  and is a major release.
+  schema returns the same rows it always did; a table or view it has never
+  heard of cannot change that. Removing or repurposing a table is a different
+  matter and is a major release.
 
 That third carve-out is written down because leaving it ambiguous is the
 expensive option. The junction tables above are exactly the case: they were
