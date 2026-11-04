@@ -1,5 +1,6 @@
 import gzip
 import io
+import os
 import sqlite3
 from contextlib import closing
 
@@ -263,6 +264,56 @@ def test_convert_refuses_to_overwrite_an_existing_database(tmp_path, sources, pr
         convert(sources, database, progress=progress)
 
     assert database.read_text(encoding="utf-8") == "not really a database"
+
+
+def test_convert_does_not_overwrite_a_destination_created_during_conversion(
+    tmp_path, sources, progress, monkeypatch
+):
+    database = tmp_path / "ccrs.sqlite3"
+    real_link = os.link
+
+    def create_destination_before_link(source, destination):
+        database.write_text("created concurrently", encoding="utf-8")
+        real_link(source, destination)
+
+    monkeypatch.setattr(os, "link", create_destination_before_link)
+
+    with pytest.raises(FileExistsError):
+        convert(sources, database, progress=progress)
+
+    assert database.read_text(encoding="utf-8") == "created concurrently"
+    assert list(tmp_path.glob(".*partial")) == []
+
+
+def test_convert_cleans_up_when_publication_fails(tmp_path, sources, progress, monkeypatch):
+    database = tmp_path / "ccrs.sqlite3"
+
+    def fail_to_link(source, destination):
+        raise OSError("publication failed")
+
+    monkeypatch.setattr(os, "link", fail_to_link)
+
+    with pytest.raises(OSError, match="publication failed"):
+        convert(sources, database, progress=progress)
+
+    assert not database.exists()
+    assert list(tmp_path.glob(".*partial")) == []
+
+
+def test_convert_does_not_replace_a_dangling_destination_symlink(tmp_path, sources, progress):
+    database = tmp_path / "ccrs.sqlite3"
+    target = tmp_path / "missing-target.sqlite3"
+    try:
+        database.symlink_to(target)
+    except OSError as error:
+        pytest.skip(f"cannot create symlinks on this platform: {error}")
+
+    with pytest.raises(FileExistsError):
+        convert(sources, database, progress=progress)
+
+    assert database.is_symlink()
+    assert not target.exists()
+    assert list(tmp_path.glob(".*partial")) == []
 
 
 def test_a_missing_source_file_is_caught_before_any_loading(tmp_path, sources, progress):

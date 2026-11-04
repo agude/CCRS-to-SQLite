@@ -97,6 +97,9 @@ adheres to [Semantic Versioning][semver].
 
 ### Fixed
 
+- Publish the finished database without overwriting a destination created
+  during conversion. A failed publication removes the temporary database.
+  Filesystems without hard-link support return an error.
 - Punctuated times pad each half separately. `10:5` became `0105` — a
   well-formed clock reading nine hours from the truth, accepted by the
   resolver and indistinguishable downstream from a real value.

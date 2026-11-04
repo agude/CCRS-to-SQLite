@@ -82,8 +82,8 @@ def convert(
     """Convert CCRS source files into a SQLite database at `output_file`.
 
     The database is built in a temporary file beside the destination and
-    renamed into place only once it is complete, so a failed run never leaves
-    a half-written database sitting where the next run has to work around it.
+    published with a hard link only once it is complete. The link fails if the
+    destination already exists or the filesystem does not support hard links.
     """
     progress = sys.stderr if progress is None else progress
 
@@ -115,11 +115,12 @@ def convert(
                 parse_error=parse_error,
                 progress=progress,
             )
+        os.link(temporary_file, output_file)
     except BaseException:
         temporary_file.unlink(missing_ok=True)
         raise
 
-    temporary_file.replace(output_file)
+    temporary_file.unlink()
     print(f"wrote {output_file}", file=progress)
 
 

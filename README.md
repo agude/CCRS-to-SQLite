@@ -86,9 +86,11 @@ from the file's contents, not its name.
 | `--parse-error` | `strict`, `ignore`, or `replace` for undecodable bytes |
 | `--version` | print the version |
 
-An existing output file is never overwritten. The database is built beside it
-under a temporary name and renamed into place only once it is complete, so a
-failed run leaves nothing behind.
+An existing output path is never overwritten. The database is built beside it
+under a temporary name, then published with a hard link after conversion
+completes. This also protects a destination created during conversion. The
+temporary file is removed if conversion or publication fails. Filesystems that
+do not support hard links cannot publish the database and return an error.
 
 The converter is importable, too:
 
